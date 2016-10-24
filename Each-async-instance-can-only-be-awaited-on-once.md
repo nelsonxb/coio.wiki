@@ -1,0 +1,7 @@
+I imagine this could be contentious, so I should probably note my justifications.
+
+First is _implementation simplicity_. Lua's C API doesn't provide a function for _copying_ values from one thread (coroutine) to another, only moving them. This means that, in order to have multiple awaiters, we'd need to manually copy each value over (it would probably be more like "implement a `lua_xcopy` function"). This would add complexity to the implementation of `coio_util_run_thread`.
+
+Second (and arguably more important), is _interface simplicity_. We actually get a simpler interface by only allowing one awaiter, because of errors. In the current implementation, an uncaught error propagates to the awaiter. If there is no awaiter, _it propagates all the way to the main thread_ (this should be "the thread that called run", and it will be soon). With only one awaiter, getting around this is simple - use `pcall`. However, imagine you have multiple awaiters. It is likely that not all of them will be using `pcall`, so when an error occurs, despite you having tried to catch it, it ends up being propagated anyway. But how else would you do it? A Lua error typically means that _something is very wrong here_, so simply letting uncaught errors be dropped is generally a bad idea. And if only one awaiter gets the error, which one? How do you make sure it's the one you want? And what happens to the other awaiters?
+
+I'm not currently going to allow multiple awaiters. If you want them, I'm open to suggestions on how to deal with the above issues.
